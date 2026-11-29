@@ -1,5 +1,15 @@
 # CONTROL DE CAMBIOS
 
+## [0.2.0] - 2026-11-29
+### Añadido
+- Gráfica de la evolución de la cartera, con el valor de la cartera en cada
+- Gráfica de la evolución de la cartera, con el valor de la cartera en cada fecha de cierre contable
+- Clase de IBKR para obtener y limpiar los datos de efectivo
+- Método para exportar los datos de la cartera al parquet de efectivo
+- Ruta constante para el fichero de efectivo
+- Tets para la clase de IBKR para obtener y limpiar los datos de efectivo
+- Suma del efectivo en la gráfica de la evolución de la cartera diario
+
 ## [0.1.1] - 2026-11-24
 ### Añadido
 - Gráfica diaria con el acumulado de las ganancias y pérdidas de la cartera.
