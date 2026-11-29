@@ -13,6 +13,7 @@
 /data/caja.parquet
 /raw/ibkr/*.csv
 /data/bolsa_cartera.parquet
+/data/bolsa_efectivo.parquet
 
 # Ficheros para el entorno
 /.venv
