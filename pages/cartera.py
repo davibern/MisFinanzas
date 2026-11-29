@@ -5,23 +5,34 @@ import plotly.graph_objects as go
 
 from src.locale import Locale
 from src.exportar_datos import ExportarDatos
-from src.config import RUTA_BOLSA_CARTERA, Color
+from src.config import RUTA_BOLSA_CARTERA, RUTA_BOLSA_EFECTIVO, Color
 from src.utilidades import color_positivo_negativo
 
 # Obtener el idioma del contexto
 locale = Locale(st.context.locale)
 
-# Sincronizo por si n8n dejó nuevos ficheros CSV de IBKR
-ficheros_nuevos = ExportarDatos.procesar_ficheros_ibkr_cartera()
+# Sincronizo por si n8n dejó nuevos ficheros CSV de IBKR (cartera y efectivo)
+ficheros_cartera = ExportarDatos.procesar_ficheros_ibkr_cartera()
+ficheros_efectivo = ExportarDatos.procesar_ficheros_ibkr_efectivo()
 
-if ficheros_nuevos > 0:
-    st.toast(f"Se ha sincronizado {ficheros_nuevos} fichero(s) de IBKR de la cartera de inversión.", icon="🔄")
+if ficheros_cartera > 0 or ficheros_efectivo > 0:
+    st.toast(
+        f"Sincronizados {ficheros_cartera} fichero(s) de cartera y {ficheros_efectivo} de efectivo de IBKR.",
+        icon="🔄",
+    )
 
 if not os.path.exists(RUTA_BOLSA_CARTERA):
     st.info("No hay datos de cartera disponibles todavía.")
     st.stop()
 
 df_cartera = pd.read_parquet(RUTA_BOLSA_CARTERA)
+
+df_efectivo = pd.DataFrame()
+if os.path.exists(RUTA_BOLSA_EFECTIVO):
+    df_efectivo_raw = pd.read_parquet(RUTA_BOLSA_EFECTIVO)
+    df_efectivo = df_efectivo_raw[df_efectivo_raw["currency_primary"] == "BASE_SUMMARY"][
+        ["fecha", "ending_cash", "ending_settled_cash", "dividends_mtd", "dividends_ytd"]
+    ]
 
 ultima_fecha = df_cartera["fecha"].max()
 df_foto_actual = df_cartera[df_cartera["fecha"] == ultima_fecha]
@@ -34,33 +45,54 @@ st.write(f"Foto fija de la cartera a día **{fecha_formateada}**.")
 
 st.divider()
 
-total_cartera = df_foto_actual['position_value_eur'].sum()
-total_invertido = df_foto_actual['cost_basis_eur'].sum()
+total_cartera = df_foto_actual["position_value_eur"].sum()
+total_invertido = df_foto_actual["cost_basis_eur"].sum()
 total_plusvalia_eur = df_foto_actual["unrealized_pnl_eur"].sum()
 if total_invertido > 0:
     total_plusvalia_pct = (total_plusvalia_eur / total_invertido) * 100
 else:
-    total_plusvalia_pct = 0
+    total_plusvalia_pct = 0.0
 
-col1, col2, col3 = st.columns(3)
+efectivo_actual = 0.0
+if not df_efectivo.empty:
+    df_ef_actual = df_efectivo[df_efectivo["fecha"] == ultima_fecha]
+    if not df_ef_actual.empty:
+        efectivo_actual = float(df_ef_actual["ending_cash"].iloc[0])
+
+patrimonio_total_actual = total_cartera + efectivo_actual
+
+col1, col2, col3, col4, col5 = st.columns(5)
 
 with col1:
     st.metric(
-        label="Valor de la Cartera",
-        value=f"{total_cartera:,.2f} €"
+        label="Patrimonio Total",
+        value=f"{patrimonio_total_actual:,.2f} €",
+        help="Suma del valor de mercado de las acciones más el efectivo disponible en cuenta.",
     )
 
 with col2:
     st.metric(
-        label="Total Invertido",
-        value=f"{total_invertido:,.2f} €"
+        label="Valor en Acciones",
+        value=f"{total_cartera:,.2f} €",
     )
 
 with col3:
     st.metric(
+        label="Efectivo Disponible",
+        value=f"{efectivo_actual:,.2f} €",
+    )
+
+with col4:
+    st.metric(
+        label="Total Invertido",
+        value=f"{total_invertido:,.2f} €",
+    )
+
+with col5:
+    st.metric(
         label="Plusvalía no realizada",
         value=f"{total_plusvalia_eur:+,.2f} €",
-        delta=f"{total_plusvalia_pct:+.2f} %"
+        delta=f"{total_plusvalia_pct:+.2f} %",
     )
 
 st.divider()
@@ -140,24 +172,36 @@ st.dataframe(
 
 st.divider()
 
-# Gráfica de evolución diaria del patrimonio total de la cuenta en EUR
+# Gráfica de evolución diaria del patrimonio total de la cuenta en EUR (Acciones + Efectivo)
 st.subheader("Evolución del Patrimonio Total")
 
-df_evolucion = (
+df_acciones_diario = (
     df_cartera.groupby("fecha", as_index=False)
-    .agg({
-        "position_value_eur": "sum",
-        "percent_of_nav": "sum"
-    })
-    .sort_values(by="fecha")
-    .reset_index(drop=True)
+    .agg({"position_value_eur": "sum"})
 )
 
-# Incluir efectivo líquido dividiendo entre (sum(percent_of_nav) / 100)
-df_evolucion["nav_factor"] = df_evolucion["percent_of_nav"] / 100.0
-df_evolucion["patrimonio_total"] = df_evolucion.apply(
-    lambda r: (r["position_value_eur"] / r["nav_factor"]) if r["nav_factor"] > 0 else r["position_value_eur"],
-    axis=1
+if not df_efectivo.empty:
+    df_evolucion = pd.merge(
+        df_acciones_diario,
+        df_efectivo[["fecha", "ending_cash"]],
+        on="fecha",
+        how="outer",
+    )
+else:
+    df_evolucion = df_acciones_diario.copy()
+    df_evolucion["ending_cash"] = 0.0
+
+df_evolucion = df_evolucion.sort_values(by="fecha").reset_index(drop=True)
+
+# Antes de la primera compra de acciones el valor en acciones es 0.0;
+# si falta algún día intermedio tras la primera compra, propagamos el último valor conocido (ffill)
+primera_fecha_acciones = df_acciones_diario["fecha"].min()
+df_evolucion.loc[df_evolucion["fecha"] < primera_fecha_acciones, "position_value_eur"] = 0.0
+df_evolucion["position_value_eur"] = df_evolucion["position_value_eur"].ffill().fillna(0.0)
+df_evolucion["ending_cash"] = df_evolucion["ending_cash"].ffill().fillna(0.0)
+
+df_evolucion["patrimonio_total"] = (
+    df_evolucion["position_value_eur"] + df_evolucion["ending_cash"]
 ).round(2)
 
 fig = go.Figure()
@@ -167,11 +211,22 @@ fig.add_trace(
         x=df_evolucion["fecha"],
         y=df_evolucion["patrimonio_total"],
         mode="lines+markers",
-        name="Patrimonio (€)",
+        name="Patrimonio Total (€)",
         line=dict(color=Color.AZUL, width=2.5),
         fill="tozeroy",
         fillcolor="rgba(31, 119, 180, 0.1)",
-        hovertemplate="<b>Fecha:</b> %{x|%d/%m/%Y}<br><b>Patrimonio:</b> %{y:,.2f} €<extra></extra>",
+        hovertemplate="<b>Fecha:</b> %{x|%d/%m/%Y}<br><b>Patrimonio Total:</b> %{y:,.2f} €<extra></extra>",
+    )
+)
+
+fig.add_trace(
+    go.Scatter(
+        x=df_evolucion["fecha"],
+        y=df_evolucion["position_value_eur"].round(2),
+        mode="lines",
+        name="Acciones (€)",
+        line=dict(color=Color.VERDE, width=1.5, dash="dot"),
+        hovertemplate="<b>Acciones:</b> %{y:,.2f} €<extra></extra>",
     )
 )
 
