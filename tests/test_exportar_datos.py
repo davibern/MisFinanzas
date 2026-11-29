@@ -12,6 +12,7 @@ import pandas as pd
 from unittest.mock import Mock, patch
 from src.cargar_datos_bancarios import CargarFicheroBancario
 from src.cargar_datos_ibkr import CargarCarteraIBKR
+from src.cargar_datos_efectivo_ibkr import CargarEfectivoIBKR
 from src.exportar_datos import ExportarDatos
 from src.config import RUTA_FINANZAS_PARQUET, RUTA_BOLSA_CARTERA
 
@@ -490,6 +491,44 @@ def test_exportar_bolsa_deduplicacion_keep_last(mock_cargador_ibkr: CargarCarter
         assert df_final[df_final["symbol"] == "AAPL"]["position_value_eur"].iloc[0] == 888.0
 
 
+def test_exportar_efectivo_end_to_end_e_idempotencia(tmp_path):
+    """
+    Verifica la exportación incremental de efectivo IBKR, idempotencia y deduplicación por ['fecha', 'currency_primary'].
+    """
+    ruta_parquet_temp = str(tmp_path / "bolsa_efectivo.parquet")
+    dir_raw_temp = tmp_path / "raw_ibkr"
+    dir_raw_temp.mkdir()
+
+    csv_1 = (
+        '"ToDate","CurrencyPrimary","EndingSettledCash","EndingCash","Dividends"\n'
+        '"20261116","BASE_SUMMARY","28.52","3.01","0"\n'
+        '"20261116","EUR","28.52","3.01","0"\n'
+    )
+    csv_2 = (
+        '"ToDate","CurrencyPrimary","EndingSettledCash","EndingCash","Dividends","DividendsMTD","DividendsYTD"\n'
+        '"20261123","BASE_SUMMARY","3.01","3.01","0","0.38","1.06"\n'
+        '"20261123","EUR","3.01","3.01","0","0.30","0.30"\n'
+        '"20261123","USD","0","0","0","0.09","0.86"\n'
+    )
+    (dir_raw_temp / "ibkr_informe_efectivo_20261116.csv").write_text(csv_1, encoding="utf-8")
+    (dir_raw_temp / "ibkr_informe_efectivo_20261123.csv").write_text(csv_2, encoding="utf-8")
+
+    with patch("src.exportar_datos.RUTA_BOLSA_EFECTIVO", ruta_parquet_temp):
+        # 1. Primera ejecución: procesa 2 ficheros
+        res1 = ExportarDatos.procesar_ficheros_ibkr_efectivo(dir_raw_temp)
+        assert res1 == 2
+
+        df_guardado = pd.read_parquet(ruta_parquet_temp)
+        assert len(df_guardado) == 5
+        assert set(df_guardado["fecha"]) == {pd.Timestamp("2026-11-16"), pd.Timestamp("2026-11-23")}
+        assert list(df_guardado["año"].unique()) == [2026]
+
+        # 2. Segunda ejecución: idempotente, 0 ficheros procesados
+        res2 = ExportarDatos.procesar_ficheros_ibkr_efectivo(dir_raw_temp)
+        assert res2 == 0
+
+
+
 
 # ============================================================================
 # TESTS PARA validar_fecha Y tipo='bolsa'
@@ -628,5 +667,43 @@ def test_exportar_bolsa_deduplicacion_keep_last(mock_cargador_ibkr: CargarCarter
         assert len(df_final) == 2
         assert df_final[df_final["symbol"] == "IBE"]["position_value_eur"].iloc[0] == 999.0
         assert df_final[df_final["symbol"] == "AAPL"]["position_value_eur"].iloc[0] == 888.0
+
+
+def test_exportar_efectivo_end_to_end_e_idempotencia(tmp_path):
+    """
+    Verifica la exportación incremental de efectivo IBKR, idempotencia y deduplicación por ['fecha', 'currency_primary'].
+    """
+    ruta_parquet_temp = str(tmp_path / "bolsa_efectivo.parquet")
+    dir_raw_temp = tmp_path / "raw_ibkr"
+    dir_raw_temp.mkdir()
+
+    csv_1 = (
+        '"ToDate","CurrencyPrimary","EndingSettledCash","EndingCash","Dividends"\n'
+        '"20261116","BASE_SUMMARY","28.52","3.01","0"\n'
+        '"20261116","EUR","28.52","3.01","0"\n'
+    )
+    csv_2 = (
+        '"ToDate","CurrencyPrimary","EndingSettledCash","EndingCash","Dividends","DividendsMTD","DividendsYTD"\n'
+        '"20261123","BASE_SUMMARY","3.01","3.01","0","0.38","1.06"\n'
+        '"20261123","EUR","3.01","3.01","0","0.30","0.30"\n'
+        '"20261123","USD","0","0","0","0.09","0.86"\n'
+    )
+    (dir_raw_temp / "ibkr_informe_efectivo_20261116.csv").write_text(csv_1, encoding="utf-8")
+    (dir_raw_temp / "ibkr_informe_efectivo_20261123.csv").write_text(csv_2, encoding="utf-8")
+
+    with patch("src.exportar_datos.RUTA_BOLSA_EFECTIVO", ruta_parquet_temp):
+        # 1. Primera ejecución: procesa 2 ficheros
+        res1 = ExportarDatos.procesar_ficheros_ibkr_efectivo(dir_raw_temp)
+        assert res1 == 2
+
+        df_guardado = pd.read_parquet(ruta_parquet_temp)
+        assert len(df_guardado) == 5
+        assert set(df_guardado["fecha"]) == {pd.Timestamp("2026-11-16"), pd.Timestamp("2026-11-23")}
+        assert list(df_guardado["año"].unique()) == [2026]
+
+        # 2. Segunda ejecución: idempotente, 0 ficheros procesados
+        res2 = ExportarDatos.procesar_ficheros_ibkr_efectivo(dir_raw_temp)
+        assert res2 == 0
+
 
 
