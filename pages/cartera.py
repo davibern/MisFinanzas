@@ -230,6 +230,17 @@ fig.add_trace(
     )
 )
 
+fig.add_trace(
+    go.Scatter(
+        x=df_evolucion["fecha"],
+        y=df_evolucion["ending_cash"].round(2),
+        mode="lines",
+        name="Efectivo (€)",
+        line=dict(color=Color.NARANJA, width=1.5, dash="dot"),
+        hovertemplate="<b>Efectivo:</b> %{y:,.2f} €<extra></extra>",
+    )
+)
+
 fig.update_layout(
     xaxis_title="Fecha",
     yaxis_title="Valor en EUR (€)",
