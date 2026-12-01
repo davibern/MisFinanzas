@@ -14,6 +14,7 @@
 /raw/ibkr/*.csv
 /data/bolsa_cartera.parquet
 /data/bolsa_efectivo.parquet
+/data/.*_procesados.json
 
 # Ficheros para el entorno
 /.venv
