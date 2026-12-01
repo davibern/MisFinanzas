@@ -65,6 +65,9 @@ class ExportarDatos:
         Returns:
             bool: True si la fecha ya ha sido procesada, False en caso contrario
         """
+        if self.datos.df is None or self.datos.df.empty:
+            return False
+
         if ruta_parquet is None:
             ruta_parquet = RUTA_BOLSA_EFECTIVO if self.tipo == 'efectivo' else RUTA_BOLSA_CARTERA
 
@@ -81,6 +84,9 @@ class ExportarDatos:
 
     def _exportar_incremental_ibkr(self, ruta_parquet: str, clave_dedup: list[str]) -> int:
         """Consolida datos diarios de IBKR en un Parquet particionado por año con deduplicación."""
+        if self.datos.df is None or self.datos.df.empty:
+            return 0
+
         if self.validar_fecha(ruta_parquet):
             return 0
 
