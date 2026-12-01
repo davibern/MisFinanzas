@@ -551,6 +551,42 @@ def test_exportar_bolsa_ignora_dataframe_vacio(tmp_path):
         assert not (tmp_path / "bolsa_cartera.parquet").exists()
 
 
+def test_procesar_ficheros_ibkr_cartera_no_relee_ficheros_procesados(tmp_path):
+    """
+    Verifica que tras procesar los CSVs (incluido uno vacío o de fin de semana),
+    una segunda llamada no vuelve a abrir ni los CSVs ni el Parquet.
+    """
+    ruta_parquet_temp = str(tmp_path / "bolsa_cartera.parquet")
+    dir_raw_temp = tmp_path / "raw_ibkr"
+    dir_raw_temp.mkdir()
+
+    csv_vacio = (
+        '"ReportDate","Symbol","Quantity","MarkPrice","PositionValue","CostBasisPrice",'
+        '"CostBasisMoney","PercentOfNAV","FifoPnlUnrealized","CurrencyPrimary","FXRateToBase","Description"\n'
+    )
+    csv_valido = (
+        '"ReportDate","Symbol","Quantity","MarkPrice","PositionValue","CostBasisPrice",'
+        '"CostBasisMoney","PercentOfNAV","FifoPnlUnrealized","CurrencyPrimary","FXRateToBase","Description"\n'
+        '"20261110","IBE","10","20","200","18","180","100","20","EUR","1","IBERDROLA"\n'
+    )
+    (dir_raw_temp / "ibkr_cartera_operaciones_20260818.csv").write_text(csv_vacio, encoding="utf-8")
+    (dir_raw_temp / "ibkr_cartera_operaciones_20261110.csv").write_text(csv_valido, encoding="utf-8")
+
+    with patch("src.exportar_datos.RUTA_BOLSA_CARTERA", ruta_parquet_temp):
+        # 1. Primera ejecución: 1 fichero válido procesado (el vacío se ignora sin error)
+        res1 = ExportarDatos.procesar_ficheros_ibkr_cartera(dir_raw_temp)
+        assert res1 == 1
+
+        # 2. Segunda ejecución: no debe instanciar CargarCarteraIBKR ni leer Parquet
+        with patch("src.exportar_datos.CargarCarteraIBKR") as mock_cargador, \
+             patch("pandas.read_parquet") as mock_read_parquet:
+            res2 = ExportarDatos.procesar_ficheros_ibkr_cartera(dir_raw_temp)
+            assert res2 == 0
+            mock_cargador.assert_not_called()
+            mock_read_parquet.assert_not_called()
+
+
+
 
 
 
@@ -751,6 +787,42 @@ def test_exportar_bolsa_ignora_dataframe_vacio(tmp_path):
         exportador = ExportarDatos(cargador, tipo="bolsa")
         assert exportador.exportar_parquet() == 0
         assert not (tmp_path / "bolsa_cartera.parquet").exists()
+
+
+def test_procesar_ficheros_ibkr_cartera_no_relee_ficheros_procesados(tmp_path):
+    """
+    Verifica que tras procesar los CSVs (incluido uno vacío o de fin de semana),
+    una segunda llamada no vuelve a abrir ni los CSVs ni el Parquet.
+    """
+    ruta_parquet_temp = str(tmp_path / "bolsa_cartera.parquet")
+    dir_raw_temp = tmp_path / "raw_ibkr"
+    dir_raw_temp.mkdir()
+
+    csv_vacio = (
+        '"ReportDate","Symbol","Quantity","MarkPrice","PositionValue","CostBasisPrice",'
+        '"CostBasisMoney","PercentOfNAV","FifoPnlUnrealized","CurrencyPrimary","FXRateToBase","Description"\n'
+    )
+    csv_valido = (
+        '"ReportDate","Symbol","Quantity","MarkPrice","PositionValue","CostBasisPrice",'
+        '"CostBasisMoney","PercentOfNAV","FifoPnlUnrealized","CurrencyPrimary","FXRateToBase","Description"\n'
+        '"20261110","IBE","10","20","200","18","180","100","20","EUR","1","IBERDROLA"\n'
+    )
+    (dir_raw_temp / "ibkr_cartera_operaciones_20260818.csv").write_text(csv_vacio, encoding="utf-8")
+    (dir_raw_temp / "ibkr_cartera_operaciones_20261110.csv").write_text(csv_valido, encoding="utf-8")
+
+    with patch("src.exportar_datos.RUTA_BOLSA_CARTERA", ruta_parquet_temp):
+        # 1. Primera ejecución: 1 fichero válido procesado (el vacío se ignora sin error)
+        res1 = ExportarDatos.procesar_ficheros_ibkr_cartera(dir_raw_temp)
+        assert res1 == 1
+
+        # 2. Segunda ejecución: no debe instanciar CargarCarteraIBKR ni leer Parquet
+        with patch("src.exportar_datos.CargarCarteraIBKR") as mock_cargador, \
+             patch("pandas.read_parquet") as mock_read_parquet:
+            res2 = ExportarDatos.procesar_ficheros_ibkr_cartera(dir_raw_temp)
+            assert res2 == 0
+            mock_cargador.assert_not_called()
+            mock_read_parquet.assert_not_called()
+
 
 
 
