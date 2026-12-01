@@ -185,6 +185,28 @@ class ExportarDatos:
             raise ValueError('Tipo de datos no reconocido. Debe ser de tipo "bancario", "ahorro", "caja", "bolsa" o "efectivo".')
 
     @staticmethod
+    def _obtener_ruta_manifest(ruta_parquet: str) -> Path:
+        """Devuelve la ruta del fichero manifest asociado a un Parquet."""
+        ruta = Path(ruta_parquet)
+        return ruta.parent / f".{ruta.stem}_procesados.json"
+
+    @staticmethod
+    def _cargar_manifest(ruta_manifest: Path, parquet_existe: bool) -> dict[str, dict[str, int]]:
+        """Carga el registro de ficheros procesados si existe el Parquet y el manifest."""
+        if not (parquet_existe and ruta_manifest.exists()):
+            return {}
+        try:
+            return json.loads(ruta_manifest.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {}
+
+    @staticmethod
+    def _guardar_manifest(ruta_manifest: Path, procesados: dict[str, dict[str, int]]) -> None:
+        """Guarda en disco el registro actualizado de ficheros procesados."""
+        os.makedirs(ruta_manifest.parent, exist_ok=True)
+        ruta_manifest.write_text(json.dumps(procesados, indent=2), encoding="utf-8")
+
+    @staticmethod
     def _procesar_ficheros_ibkr(
         directorio_raw: Path | str,
         patron: str,
@@ -201,15 +223,9 @@ class ExportarDatos:
         if not ficheros_ordenados:
             return 0
 
-        ruta_manifest = Path(ruta_parquet).parent / f".{Path(ruta_parquet).stem}_procesados.json"
+        ruta_manifest = ExportarDatos._obtener_ruta_manifest(ruta_parquet)
         parquet_existe = os.path.exists(ruta_parquet)
-
-        procesados: dict[str, dict[str, int]] = {}
-        if parquet_existe and ruta_manifest.exists():
-            try:
-                procesados = json.loads(ruta_manifest.read_text(encoding="utf-8"))
-            except (OSError, ValueError):
-                procesados = {}
+        procesados = ExportarDatos._cargar_manifest(ruta_manifest, parquet_existe)
 
         ficheros_pendientes: list[tuple[Path, dict[str, int]]] = []
         for fichero in ficheros_ordenados:
@@ -248,8 +264,7 @@ class ExportarDatos:
         if dfs_nuevos:
             ExportarDatos._consolidar_parquet_ibkr(ruta_parquet, dfs_nuevos, clave_dedup)
 
-        os.makedirs(ruta_manifest.parent, exist_ok=True)
-        ruta_manifest.write_text(json.dumps(procesados, indent=2), encoding="utf-8")
+        ExportarDatos._guardar_manifest(ruta_manifest, procesados)
 
         return ficheros_procesados
 
