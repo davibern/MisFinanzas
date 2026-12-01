@@ -1,3 +1,4 @@
+import json
 import pandas as pd
 import os
 import shutil
@@ -82,19 +83,20 @@ class ExportarDatos:
         # Compruebo si la fecha ya está
         return nueva_fecha in set(df_existente['fecha'])
 
-    def _exportar_incremental_ibkr(self, ruta_parquet: str, clave_dedup: list[str]) -> int:
-        """Consolida datos diarios de IBKR en un Parquet particionado por año con deduplicación."""
-        if self.datos.df is None or self.datos.df.empty:
-            return 0
-
-        if self.validar_fecha(ruta_parquet):
-            return 0
+    @staticmethod
+    def _consolidar_parquet_ibkr(
+        ruta_parquet: str,
+        dfs_nuevos: list[pd.DataFrame],
+        clave_dedup: list[str],
+    ) -> None:
+        """Consolida una lista de DataFrames nuevos en un Parquet particionado por año."""
+        os.makedirs(Path(ruta_parquet).parent, exist_ok=True)
 
         try:
             df_existente = pd.read_parquet(ruta_parquet)
-            df_final = pd.concat([df_existente, self.datos.df], ignore_index=True)
+            df_final = pd.concat([df_existente, *dfs_nuevos], ignore_index=True)
         except FileNotFoundError:
-            df_final = self.datos.df
+            df_final = pd.concat(dfs_nuevos, ignore_index=True) if len(dfs_nuevos) > 1 else dfs_nuevos[0]
 
         df_final = df_final.drop_duplicates(subset=clave_dedup, keep='last')
         df_final = df_final.sort_values(by=clave_dedup).reset_index(drop=True)
@@ -112,6 +114,16 @@ class ExportarDatos:
             index=False,
             partition_cols=['año'],
         )
+
+    def _exportar_incremental_ibkr(self, ruta_parquet: str, clave_dedup: list[str]) -> int:
+        """Consolida datos diarios de IBKR en un Parquet particionado por año con deduplicación."""
+        if self.datos.df is None or self.datos.df.empty:
+            return 0
+
+        if self.validar_fecha(ruta_parquet):
+            return 0
+
+        self._consolidar_parquet_ibkr(ruta_parquet, [self.datos.df], clave_dedup)
         return 1
 
     def exportar_parquet(self) -> int:
@@ -173,31 +185,91 @@ class ExportarDatos:
             raise ValueError('Tipo de datos no reconocido. Debe ser de tipo "bancario", "ahorro", "caja", "bolsa" o "efectivo".')
 
     @staticmethod
+    def _procesar_ficheros_ibkr(
+        directorio_raw: Path | str,
+        patron: str,
+        clase_cargador: type[CargarCarteraIBKR] | type[CargarEfectivoIBKR],
+        ruta_parquet: str,
+        clave_dedup: list[str],
+    ) -> int:
+        """Procesa por lotes los CSVs de IBKR pendientes usando un registro local para evitar relecturas."""
+        directorio = Path(directorio_raw)
+        if not directorio.exists():
+            return 0
+
+        ficheros_ordenados = sorted(directorio.glob(patron))
+        if not ficheros_ordenados:
+            return 0
+
+        ruta_manifest = Path(ruta_parquet).parent / f".{Path(ruta_parquet).stem}_procesados.json"
+        parquet_existe = os.path.exists(ruta_parquet)
+
+        procesados: dict[str, dict[str, int]] = {}
+        if parquet_existe and ruta_manifest.exists():
+            try:
+                procesados = json.loads(ruta_manifest.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                procesados = {}
+
+        ficheros_pendientes: list[tuple[Path, dict[str, int]]] = []
+        for fichero in ficheros_ordenados:
+            stat = fichero.stat()
+            firma = {"size": stat.st_size, "mtime_ns": stat.st_mtime_ns}
+            if procesados.get(fichero.name) != firma:
+                ficheros_pendientes.append((fichero, firma))
+
+        if not ficheros_pendientes:
+            return 0
+
+        fechas_existentes: set[pd.Timestamp] = set()
+        if parquet_existe:
+            df_fechas = pd.read_parquet(ruta_parquet, columns=["fecha"])
+            fechas_existentes = set(df_fechas["fecha"])
+
+        dfs_nuevos: list[pd.DataFrame] = []
+        ficheros_procesados = 0
+
+        for fichero, firma in ficheros_pendientes:
+            cargador = clase_cargador(str(fichero))
+            df_limpio = cargador.limpiar_datos()
+            procesados[fichero.name] = firma
+
+            if df_limpio.empty:
+                continue
+
+            nueva_fecha = df_limpio["fecha"].max()
+            if nueva_fecha in fechas_existentes:
+                continue
+
+            dfs_nuevos.append(df_limpio)
+            fechas_existentes.add(nueva_fecha)
+            ficheros_procesados += 1
+
+        if dfs_nuevos:
+            ExportarDatos._consolidar_parquet_ibkr(ruta_parquet, dfs_nuevos, clave_dedup)
+
+        os.makedirs(ruta_manifest.parent, exist_ok=True)
+        ruta_manifest.write_text(json.dumps(procesados, indent=2), encoding="utf-8")
+
+        return ficheros_procesados
+
+    @staticmethod
     def procesar_ficheros_ibkr_cartera(directorio_raw: Path | str = DIR_RAW_IBKR) -> int:
         """Procesa todos los ficheros nuevos que no están incluidos previamente
 
         Args:
-            directorio_raw (Path | str, optional): La ruta de los ficheros. Por defecto la dirección DIR_RAW_IBK.
+            directorio_raw (Path | str, optional): La ruta de los ficheros. Por defecto la dirección DIR_RAW_IBKR.
 
         Returns:
             int: cantidad de ficheros procesados
         """
-        directorio = Path(directorio_raw)
-
-        if not directorio.exists():
-            return 0
-
-        ficheros_ordenados = sorted(directorio.glob("ibkr_cartera_operaciones_*.csv"))
-
-        ficheros_procesados = 0
-        for fichero in ficheros_ordenados:
-            cargador = CargarCarteraIBKR(str(fichero))
-            cargador.limpiar_datos()
-
-            exportador = ExportarDatos(cargador, tipo='bolsa')
-            ficheros_procesados += exportador.exportar_parquet()
-
-        return ficheros_procesados
+        return ExportarDatos._procesar_ficheros_ibkr(
+            directorio_raw=directorio_raw,
+            patron="ibkr_cartera_operaciones_*.csv",
+            clase_cargador=CargarCarteraIBKR,
+            ruta_parquet=RUTA_BOLSA_CARTERA,
+            clave_dedup=["fecha", "symbol"],
+        )
 
     @staticmethod
     def procesar_ficheros_ibkr_efectivo(directorio_raw: Path | str = DIR_RAW_IBKR) -> int:
@@ -209,19 +281,10 @@ class ExportarDatos:
         Returns:
             int: cantidad de ficheros procesados
         """
-        directorio = Path(directorio_raw)
-
-        if not directorio.exists():
-            return 0
-
-        ficheros_ordenados = sorted(directorio.glob("ibkr_informe_efectivo_*.csv"))
-
-        ficheros_procesados = 0
-        for fichero in ficheros_ordenados:
-            cargador = CargarEfectivoIBKR(str(fichero))
-            cargador.limpiar_datos()
-
-            exportador = ExportarDatos(cargador, tipo='efectivo')
-            ficheros_procesados += exportador.exportar_parquet()
-
-        return ficheros_procesados
+        return ExportarDatos._procesar_ficheros_ibkr(
+            directorio_raw=directorio_raw,
+            patron="ibkr_informe_efectivo_*.csv",
+            clase_cargador=CargarEfectivoIBKR,
+            ruta_parquet=RUTA_BOLSA_EFECTIVO,
+            clave_dedup=["fecha", "currency_primary"],
+        )
