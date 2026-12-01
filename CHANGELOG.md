@@ -1,5 +1,14 @@
 # CONTROL DE CAMBIOS
 
+## [0.2.1] - 2026-12-01
+### Añadido
+- Registro local tipo manifest (`.bolsa_*_procesados.json`) y métodos privados para su gestión en `ExportarDatos`, evitando releer CSVs y Parquets ya procesados en cada carga de la vista de cartera.
+- Tests unitarios para validar el ignorado de DataFrames vacíos y la no relectura de ficheros ya procesados.
+### Mejorado
+- Procesamiento por lotes y consolidación única de Parquet en la exportación incremental de IBKR (cartera y efectivo).
+### Corregido
+- Ignorado de DataFrames vacíos (como días sin posiciones abiertas) para evitar reescrituras innecesarias del Parquet y notificaciones falsas en `cartera.py`.
+
 ## [0.2.0] - 2026-11-29
 ### Añadido
 - Gráfica de la evolución de la cartera, con el valor de la cartera en cada
