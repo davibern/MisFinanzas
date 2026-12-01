@@ -528,6 +528,30 @@ def test_exportar_efectivo_end_to_end_e_idempotencia(tmp_path):
         assert res2 == 0
 
 
+def test_exportar_bolsa_ignora_dataframe_vacio(tmp_path):
+    """
+    Verifica que si el CSV tiene 0 filas (ej. día sin posiciones abiertas),
+    exportar_parquet devuelve 0 y no crea ni reescribe el Parquet.
+    """
+    ruta_parquet_temp = str(tmp_path / "bolsa_cartera.parquet")
+    csv_vacio = tmp_path / "ibkr_cartera_operaciones_20260818.csv"
+    csv_vacio.write_text(
+        '"ReportDate","Symbol","Quantity","MarkPrice","PositionValue","CostBasisPrice",'
+        '"CostBasisMoney","PercentOfNAV","FifoPnlUnrealized","CurrencyPrimary","FXRateToBase","Description"\n',
+        encoding="utf-8",
+    )
+
+    cargador = CargarCarteraIBKR(str(csv_vacio))
+    cargador.limpiar_datos()
+    assert cargador.df.empty
+
+    with patch("src.exportar_datos.RUTA_BOLSA_CARTERA", ruta_parquet_temp):
+        exportador = ExportarDatos(cargador, tipo="bolsa")
+        assert exportador.exportar_parquet() == 0
+        assert not (tmp_path / "bolsa_cartera.parquet").exists()
+
+
+
 
 
 # ============================================================================
@@ -704,6 +728,30 @@ def test_exportar_efectivo_end_to_end_e_idempotencia(tmp_path):
         # 2. Segunda ejecución: idempotente, 0 ficheros procesados
         res2 = ExportarDatos.procesar_ficheros_ibkr_efectivo(dir_raw_temp)
         assert res2 == 0
+
+
+def test_exportar_bolsa_ignora_dataframe_vacio(tmp_path):
+    """
+    Verifica que si el CSV tiene 0 filas (ej. día sin posiciones abiertas),
+    exportar_parquet devuelve 0 y no crea ni reescribe el Parquet.
+    """
+    ruta_parquet_temp = str(tmp_path / "bolsa_cartera.parquet")
+    csv_vacio = tmp_path / "ibkr_cartera_operaciones_20260818.csv"
+    csv_vacio.write_text(
+        '"ReportDate","Symbol","Quantity","MarkPrice","PositionValue","CostBasisPrice",'
+        '"CostBasisMoney","PercentOfNAV","FifoPnlUnrealized","CurrencyPrimary","FXRateToBase","Description"\n',
+        encoding="utf-8",
+    )
+
+    cargador = CargarCarteraIBKR(str(csv_vacio))
+    cargador.limpiar_datos()
+    assert cargador.df.empty
+
+    with patch("src.exportar_datos.RUTA_BOLSA_CARTERA", ruta_parquet_temp):
+        exportador = ExportarDatos(cargador, tipo="bolsa")
+        assert exportador.exportar_parquet() == 0
+        assert not (tmp_path / "bolsa_cartera.parquet").exists()
+
 
 
 
