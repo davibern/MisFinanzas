@@ -1,5 +1,9 @@
 # CONTROL DE CAMBIOS
 
+## [0.2.3] - 2026-12-09
+### Añadido
+- Soporte para intcionalización para inglés y español para la página de cartera
+
 ## [0.2.2] - 2026-12-09
 ### Mejorado
 - Actualizar streamlit de la versión 1.67 a la 1.68
