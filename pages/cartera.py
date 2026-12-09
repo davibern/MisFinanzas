@@ -10,6 +10,10 @@ from src.utilidades import color_positivo_negativo
 
 # Obtener el idioma del contexto
 locale = Locale(st.context.locale)
+textos_cartera = locale.textos["cartera"]
+metricas = textos_cartera["metricas"]
+tabla = textos_cartera["tabla"]
+grafico = textos_cartera["grafico"]
 
 # Sincronizo por si n8n dejó nuevos ficheros CSV de IBKR (cartera y efectivo)
 ficheros_cartera = ExportarDatos.procesar_ficheros_ibkr_cartera()
@@ -17,12 +21,15 @@ ficheros_efectivo = ExportarDatos.procesar_ficheros_ibkr_efectivo()
 
 if ficheros_cartera > 0 or ficheros_efectivo > 0:
     st.toast(
-        f"Sincronizados {ficheros_cartera} fichero(s) de cartera y {ficheros_efectivo} de efectivo de IBKR.",
+        textos_cartera["toast_sincronizados"].format(
+            ficheros_cartera=ficheros_cartera,
+            ficheros_efectivo=ficheros_efectivo,
+        ),
         icon="🔄",
     )
 
 if not os.path.exists(RUTA_BOLSA_CARTERA):
-    st.info("No hay datos de cartera disponibles todavía.")
+    st.info(textos_cartera["sin_datos"])
     st.stop()
 
 df_cartera = pd.read_parquet(RUTA_BOLSA_CARTERA)
@@ -41,7 +48,7 @@ df_foto_actual = df_cartera[df_cartera["fecha"] == ultima_fecha]
 st.title("📈 " + locale.textos["titulo_cartera"])
 
 fecha_formateada = ultima_fecha.strftime("%d/%m/%Y")
-st.write(f"Foto fija de la cartera a día **{fecha_formateada}**.")
+st.write(textos_cartera["foto_fija"].format(fecha=fecha_formateada))
 
 st.divider()
 
@@ -65,32 +72,32 @@ col1, col2, col3, col4, col5 = st.columns(5)
 
 with col1:
     st.metric(
-        label="Patrimonio Total",
+        label=metricas["patrimonio_total"],
         value=f"{patrimonio_total_actual:,.2f} €",
-        help="Suma del valor de mercado de las acciones más el efectivo disponible en cuenta.",
+        help=metricas["patrimonio_total_ayuda"],
     )
 
 with col2:
     st.metric(
-        label="Valor en Acciones",
+        label=metricas["valor_acciones"],
         value=f"{total_cartera:,.2f} €",
     )
 
 with col3:
     st.metric(
-        label="Efectivo Disponible",
+        label=metricas["efectivo_disponible"],
         value=f"{efectivo_actual:,.2f} €",
     )
 
 with col4:
     st.metric(
-        label="Total Invertido",
+        label=metricas["total_invertido"],
         value=f"{total_invertido:,.2f} €",
     )
 
 with col5:
     st.metric(
-        label="Plusvalía no realizada",
+        label=metricas["plusvalia_no_realizada"],
         value=f"{total_plusvalia_eur:+,.2f} €",
         delta=f"{total_plusvalia_pct:+.2f} %",
     )
@@ -120,52 +127,52 @@ st.dataframe(
     hide_index=True,
     column_config={
         "symbol": st.column_config.TextColumn(
-            "Instrumento",
-            help="Símbolo bursátil o ticker único que identifica el activo financiero."
+            tabla["instrumento"],
+            help=tabla["instrumento_ayuda"],
         ),
         "description": st.column_config.TextColumn(
-            "Descripción",
-            help="Nombre completo o razón social de la empresa emisora."
+            tabla["descripcion"],
+            help=tabla["descripcion_ayuda"],
         ),
         "quantity": st.column_config.NumberColumn(
-            "Posición",
-            help="Cantidad total de títulos o acciones que mantienes actualmente en cartera.",
-            format="%.4f"
+            tabla["posicion"],
+            help=tabla["posicion_ayuda"],
+            format="%.4f",
         ),
         "mark_price": st.column_config.NumberColumn(
-            "Último",
-            help="Último precio de cotización registrado del activo en su divisa original.",
-            format="%.2f"
+            tabla["ultimo"],
+            help=tabla["ultimo_ayuda"],
+            format="%.2f",
         ),
         "cost_basis_price": st.column_config.NumberColumn(
-            "Precio Medio",
-            help="Coste unitario promedio de adquisición por acción en su divisa original.",
-            format="%.2f"
+            tabla["precio_medio"],
+            help=tabla["precio_medio_ayuda"],
+            format="%.2f",
         ),
         "cost_basis_eur": st.column_config.NumberColumn(
-            "Base Coste (€)",
-            help="Capital total invertido originalmente en la posición, convertido a EUR.",
-            format="%.2f €"
+            tabla["base_coste"],
+            help=tabla["base_coste_ayuda"],
+            format="%.2f €",
         ),
         "position_value_eur": st.column_config.NumberColumn(
-            "Valor Mercado (€)",
-            help="Valoración actual de la posición (Posición x Último) convertida a EUR.",
-            format="%.2f €"
+            tabla["valor_mercado"],
+            help=tabla["valor_mercado_ayuda"],
+            format="%.2f €",
         ),
         "unrealized_pnl_eur": st.column_config.NumberColumn(
-            "PyG No Realizada (€)",
-            help="Ganancia o pérdida latente en EUR (Valor Mercado - Base Coste).",
-            format="%+.2f €"
+            tabla["pyg_eur"],
+            help=tabla["pyg_eur_ayuda"],
+            format="%+.2f €",
         ),
         "pnl_percent": st.column_config.NumberColumn(
-            "PyG No Realizada (%)",
-            help="Rentabilidad porcentual latente sobre el capital invertido.",
-            format="%+.2f %%"
+            tabla["pyg_pct"],
+            help=tabla["pyg_pct_ayuda"],
+            format="%+.2f %%",
         ),
         "percent_of_nav": st.column_config.NumberColumn(
-            "% Cartera",
-            help="Peso o ponderación que representa este activo sobre el valor total de tu cartera.",
-            format="%.2f %%"
+            tabla["porcentaje_cartera"],
+            help=tabla["porcentaje_cartera_ayuda"],
+            format="%.2f %%",
         ),
     },
 )
@@ -173,7 +180,7 @@ st.dataframe(
 st.divider()
 
 # Gráfica de evolución diaria del patrimonio total de la cuenta en EUR (Acciones + Efectivo)
-st.subheader("Evolución del Patrimonio Total")
+st.subheader(grafico["subtitulo_evolucion"])
 
 df_acciones_diario = (
     df_cartera.groupby("fecha", as_index=False)
@@ -211,11 +218,14 @@ fig.add_trace(
         x=df_evolucion["fecha"],
         y=df_evolucion["patrimonio_total"],
         mode="lines+markers",
-        name="Patrimonio Total (€)",
+        name=grafico["serie_patrimonio"],
         line=dict(color=Color.AZUL, width=2.5),
         fill="tozeroy",
         fillcolor="rgba(31, 119, 180, 0.1)",
-        hovertemplate="<b>Fecha:</b> %{x|%d/%m/%Y}<br><b>Patrimonio Total:</b> %{y:,.2f} €<extra></extra>",
+        hovertemplate=(
+            f"<b>{grafico['hover_fecha']}:</b> %{{x|%d/%m/%Y}}<br>"
+            f"<b>{grafico['hover_patrimonio']}:</b> %{{y:,.2f}} €<extra></extra>"
+        ),
     )
 )
 
@@ -224,9 +234,9 @@ fig.add_trace(
         x=df_evolucion["fecha"],
         y=df_evolucion["position_value_eur"].round(2),
         mode="lines",
-        name="Acciones (€)",
+        name=grafico["serie_acciones"],
         line=dict(color=Color.VERDE, width=1.5, dash="dot"),
-        hovertemplate="<b>Acciones:</b> %{y:,.2f} €<extra></extra>",
+        hovertemplate=f"<b>{grafico['hover_acciones']}:</b> %{{y:,.2f}} €<extra></extra>",
     )
 )
 
@@ -235,15 +245,15 @@ fig.add_trace(
         x=df_evolucion["fecha"],
         y=df_evolucion["ending_cash"].round(2),
         mode="lines",
-        name="Efectivo (€)",
+        name=grafico["serie_efectivo"],
         line=dict(color=Color.NARANJA, width=1.5, dash="dot"),
-        hovertemplate="<b>Efectivo:</b> %{y:,.2f} €<extra></extra>",
+        hovertemplate=f"<b>{grafico['hover_efectivo']}:</b> %{{y:,.2f}} €<extra></extra>",
     )
 )
 
 fig.update_layout(
-    xaxis_title="Fecha",
-    yaxis_title="Valor en EUR (€)",
+    xaxis_title=grafico["eje_x_fecha"],
+    yaxis_title=grafico["eje_y_valor"],
     hovermode="x unified",
     margin=dict(l=20, r=20, t=30, b=20),
 )
