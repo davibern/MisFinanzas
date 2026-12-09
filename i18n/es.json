@@ -147,5 +147,52 @@
     },
     "_comentario_acciones": "Textos de la pantalla de acciones",
     "titulo_accion": "Acciones",
-    "titulo_cartera": "Cartera"
+    "titulo_cartera": "Cartera",
+    "cartera": {
+        "toast_sincronizados": "Sincronizados {ficheros_cartera} fichero(s) de cartera y {ficheros_efectivo} de efectivo de IBKR.",
+        "sin_datos": "No hay datos de cartera disponibles todavía.",
+        "foto_fija": "Foto fija de la cartera a día **{fecha}**.",
+        "metricas": {
+            "patrimonio_total": "Patrimonio Total",
+            "patrimonio_total_ayuda": "Suma del valor de mercado de las acciones más el efectivo disponible en cuenta.",
+            "valor_acciones": "Valor en Acciones",
+            "efectivo_disponible": "Efectivo Disponible",
+            "total_invertido": "Total Invertido",
+            "plusvalia_no_realizada": "Plusvalía no realizada"
+        },
+        "tabla": {
+            "instrumento": "Instrumento",
+            "instrumento_ayuda": "Símbolo bursátil o ticker único que identifica el activo financiero.",
+            "descripcion": "Descripción",
+            "descripcion_ayuda": "Nombre completo o razón social de la empresa emisora.",
+            "posicion": "Posición",
+            "posicion_ayuda": "Cantidad total de títulos o acciones que mantienes actualmente en cartera.",
+            "ultimo": "Último",
+            "ultimo_ayuda": "Último precio de cotización registrado del activo en su divisa original.",
+            "precio_medio": "Precio Medio",
+            "precio_medio_ayuda": "Coste unitario promedio de adquisición por acción en su divisa original.",
+            "base_coste": "Base Coste (€)",
+            "base_coste_ayuda": "Capital total invertido originalmente en la posición, convertido a EUR.",
+            "valor_mercado": "Valor Mercado (€)",
+            "valor_mercado_ayuda": "Valoración actual de la posición (Posición x Último) convertida a EUR.",
+            "pyg_eur": "PyG No Realizada (€)",
+            "pyg_eur_ayuda": "Ganancia o pérdida latente en EUR (Valor Mercado - Base Coste).",
+            "pyg_pct": "PyG No Realizada (%)",
+            "pyg_pct_ayuda": "Rentabilidad porcentual latente sobre el capital invertido.",
+            "porcentaje_cartera": "% Cartera",
+            "porcentaje_cartera_ayuda": "Peso o ponderación que representa este activo sobre el valor total de tu cartera."
+        },
+        "grafico": {
+            "subtitulo_evolucion": "Evolución del Patrimonio Total",
+            "serie_patrimonio": "Patrimonio Total (€)",
+            "serie_acciones": "Acciones (€)",
+            "serie_efectivo": "Efectivo (€)",
+            "hover_fecha": "Fecha",
+            "hover_patrimonio": "Patrimonio Total",
+            "hover_acciones": "Acciones",
+            "hover_efectivo": "Efectivo",
+            "eje_x_fecha": "Fecha",
+            "eje_y_valor": "Valor en EUR (€)"
+        }
+    }
 }

@@ -147,5 +147,52 @@
     },
     "_comentario_acciones": "Screen texts for acciones",
     "titulo_accion": "Shares",
-    "titulo_cartera": "Portfolio"
+    "titulo_cartera": "Portfolio",
+    "cartera": {
+        "toast_sincronizados": "Synced {ficheros_cartera} portfolio file(s) and {ficheros_efectivo} cash file(s) from IBKR.",
+        "sin_datos": "No portfolio data available yet.",
+        "foto_fija": "Portfolio snapshot as of **{fecha}**.",
+        "metricas": {
+            "patrimonio_total": "Total Equity",
+            "patrimonio_total_ayuda": "Sum of the market value of shares plus available cash in the account.",
+            "valor_acciones": "Shares Value",
+            "efectivo_disponible": "Available Cash",
+            "total_invertido": "Total Invested",
+            "plusvalia_no_realizada": "Unrealized P&L"
+        },
+        "tabla": {
+            "instrumento": "Instrument",
+            "instrumento_ayuda": "Stock symbol or unique ticker identifying the financial asset.",
+            "descripcion": "Description",
+            "descripcion_ayuda": "Full name or corporate name of the issuing company.",
+            "posicion": "Position",
+            "posicion_ayuda": "Total number of shares or securities you currently hold in your portfolio.",
+            "ultimo": "Last",
+            "ultimo_ayuda": "Last recorded market price of the asset in its original currency.",
+            "precio_medio": "Average Price",
+            "precio_medio_ayuda": "Average unit acquisition cost per share in its original currency.",
+            "base_coste": "Cost Basis (€)",
+            "base_coste_ayuda": "Total capital originally invested in the position, converted to EUR.",
+            "valor_mercado": "Market Value (€)",
+            "valor_mercado_ayuda": "Current valuation of the position (Position x Last) converted to EUR.",
+            "pyg_eur": "Unrealized P&L (€)",
+            "pyg_eur_ayuda": "Unrealized profit or loss in EUR (Market Value - Cost Basis).",
+            "pyg_pct": "Unrealized P&L (%)",
+            "pyg_pct_ayuda": "Unrealized percentage return on invested capital.",
+            "porcentaje_cartera": "% Portfolio",
+            "porcentaje_cartera_ayuda": "Weight or allocation that this asset represents of your total portfolio value."
+        },
+        "grafico": {
+            "subtitulo_evolucion": "Total Equity Evolution",
+            "serie_patrimonio": "Total Equity (€)",
+            "serie_acciones": "Shares (€)",
+            "serie_efectivo": "Cash (€)",
+            "hover_fecha": "Date",
+            "hover_patrimonio": "Total Equity",
+            "hover_acciones": "Shares",
+            "hover_efectivo": "Cash",
+            "eje_x_fecha": "Date",
+            "eje_y_valor": "Value in EUR (€)"
+        }
+    }
 }
