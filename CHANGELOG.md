@@ -1,5 +1,9 @@
 # CONTROL DE CAMBIOS
 
+## [0.2.2] - 2026-12-09
+### Mejorado
+- Actualizar streamlit de la versión 1.67 a la 1.68
+
 ## [0.2.1] - 2026-12-01
 ### Añadido
 - Registro local tipo manifest (`.bolsa_*_procesados.json`) y métodos privados para su gestión en `ExportarDatos`, evitando releer CSVs y Parquets ya procesados en cada carga de la vista de cartera.
